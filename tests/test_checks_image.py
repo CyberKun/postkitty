@@ -190,3 +190,26 @@ def test_subject_repair_requests_pad(tmp_path: Path) -> None:
 def test_importing_the_module_registers_the_image_checker_and_the_size_repair() -> None:
     assert check_image in checks_mod._CHECKERS["image"]
     assert repair_mod._STRATEGIES["image.bytes_max"] is repair_image_size
+
+
+def test_outside_photo_uses_published_aspects_but_renders_stay_exact(tmp_path):
+    path = tmp_path / "square.jpg"
+    Image.new("RGB", (1080, 1080)).save(path)
+    result = _result(path)
+    spec = Spec(["4:5", "1.91:1"])
+    target = Target("feed", 1080, 1350, {"aspect_range": spec})
+    assert "image.height" in {c.id for c in check_image(result, target) if c.status == "fail"}
+
+    result.external = True
+    checks = {c.id: c for c in check_image(result, target)}
+    assert checks_mod.hard_pass(list(checks.values()))
+    aspect = checks["image.aspect_range"]
+    assert aspect.status == "pass" and aspect.measured == 1
+    assert (aspect.source_url, aspect.source_scope, aspect.checked_on) == (spec.source_url, spec.source_scope, spec.checked_on)
+
+    options = Target("ad", 1080, 1350, {"aspect_options": Spec(["4:5", "1.91:1"], enforcement="recommendation")})
+    checks = {c.id: c for c in check_image(result, options)}
+    assert checks["image.aspect_options"].status == "advisory"
+    assert checks_mod.hard_pass(list(checks.values()))
+    Image.new("RGB", (800, 1000)).save(path)
+    assert next(c for c in check_image(result, options) if c.id == "image.aspect_options").status == "pass"

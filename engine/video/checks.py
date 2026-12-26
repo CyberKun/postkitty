@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..probe import run_tool
-from ..verify.checks import Check, RenderResult, register_checker
+from ..verify.checks import Check, RenderResult, published_size_checks, register_checker
 from ..verify.repair import register
 from .render import run_ffmpeg
 
@@ -194,18 +194,23 @@ def check_video(result: RenderResult, target: Any) -> list[Check]:
         )
     )
 
-    for dimension, measured in zip(("width", "height"), _display_size(video), strict=True):
-        expected = getattr(target, dimension)
-        checks.append(
-            _check(
-                f"video.{dimension}",
-                target,
-                measured,
-                expected,
-                measured == expected,
-                f"The video {dimension} is exact." if measured == expected else f"The video {dimension} is not exact.",
+    dimensions = _display_size(video)
+    sizes = published_size_checks(result, target, "video", *dimensions)
+    if sizes:
+        checks.extend(sizes)
+    else:
+        for dimension, measured in zip(("width", "height"), dimensions, strict=True):
+            expected = getattr(target, dimension)
+            checks.append(
+                _check(
+                    f"video.{dimension}",
+                    target,
+                    measured,
+                    expected,
+                    measured == expected,
+                    f"The video {dimension} is exact." if measured == expected else f"The video {dimension} is not exact.",
+                )
             )
-        )
 
     range_checks = (
         ("fps_min", fps, lambda measured, expected: measured >= expected, "frame rate"),

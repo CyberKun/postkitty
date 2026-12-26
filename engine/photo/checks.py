@@ -13,7 +13,7 @@ from typing import Any
 
 from PIL import Image
 
-from ..verify.checks import Check, register_checker
+from ..verify.checks import Check, published_size_checks, register_checker
 from ..verify.repair import register
 
 # Output pixels per source pixel above which an enlarged image reads as blurry.
@@ -70,10 +70,7 @@ def _metadata_stripped(path: Path) -> bool:
         return not image.getexif() and not (set(image.info) - _TECHNICAL_INFO)
 
 
-def check_image(result: Any, target: Any) -> list[Check]:
-    with Image.open(result.file) as image:
-        width, height = image.size
-        image_format = str(image.format).lower()
+def _exact_size_checks(target: Any, width: int, height: int) -> list[Check]:
     checks = [
         _check(
             "image.width",
@@ -108,6 +105,14 @@ def check_image(result: Any, target: Any) -> list[Check]:
             "The image aspect ratio differs by more than 0.5%.",
         )
     )
+    return checks
+
+
+def check_image(result: Any, target: Any) -> list[Check]:
+    with Image.open(result.file) as image:
+        width, height = image.size
+        image_format = str(image.format).lower()
+    checks = published_size_checks(result, target, "image", width, height) or _exact_size_checks(target, width, height)
 
     formats_spec = _spec(target, "formats")
     formats = [str(value).lower() for value in _value(formats_spec, ["jpeg", "png"])]

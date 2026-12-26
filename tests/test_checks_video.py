@@ -418,3 +418,26 @@ def test_people_outside_a_chosen_focus_are_an_advisory_and_nothing_is_repaired(t
     cut_by_auto = {item.id: item for item in check_video(replace(result, subjects_inside=0.0), target)}
     assert cut_by_auto["frame.subjects_inside"].status == "fail"
 
+
+
+def test_outside_video_checks_both_dimensions_and_published_aspects(tmp_path, monkeypatch):
+    result, _ = _render(tmp_path)
+    monkeypatch.setattr("engine.video.checks._display_size", lambda video: (720, 1280))
+    spec = Spec(360)
+    target = Target("video", 1080, 1920, {"dimension_min": spec, "dimension_max": Spec(4096)})
+    assert "video.width" in {c.id for c in check_video(result, target) if c.status == "fail"}
+
+    result.external = True
+    checks = {c.id: c for c in check_video(result, target)}
+    assert checks_mod.hard_pass(list(checks.values()))
+    minimum = checks["video.dimension_min"]
+    assert (minimum.source_url, minimum.source_scope, minimum.checked_on) == (spec.source_url, spec.source_scope, spec.checked_on)
+    assert minimum.status == checks["video.dimension_max"].status == "pass"
+
+    target = Target("linkedin", 1080, 1350, {"aspect_min": Spec(0.4167), "aspect_max": Spec(2.4)})
+    assert checks_mod.hard_pass(check_video(result, target))
+    monkeypatch.setattr("engine.video.checks._display_size", lambda video: (4097, 359))
+    assert "video.aspect_max" in {c.id for c in check_video(result, target) if c.status == "fail"}
+    bounds = Target("video", 1080, 1920, {"dimension_min": spec, "dimension_max": Spec(4096)})
+    failed = {c.id for c in check_video(result, bounds) if c.status == "fail"}
+    assert failed == {"video.dimension_min", "video.dimension_max"}

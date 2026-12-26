@@ -58,6 +58,7 @@ class RenderResult:
     layout: dict = field(default_factory=dict)
     subjects_inside: float | None = None
     extra: dict = field(default_factory=dict)
+    external: bool = False
 
 
 Checker = Callable[[RenderResult, TargetSpec], list[Check]]
@@ -109,6 +110,46 @@ def _spec_check(
     )
 
 
+def _aspect(ratio: str) -> float:
+    width, height = ratio.split(":")
+    return float(width) / float(height)
+
+
+def published_size_checks(
+    result: RenderResult, target: TargetSpec, kind: str, width: int, height: int
+) -> list[Check]:
+    """Return applicable outside-file limits, or no checks to use the exact render size."""
+    if not result.external or not width or not height:
+        return []
+
+    checks = []
+    aspect = width / height
+    for key in ("dimension_min", "dimension_max", "aspect_min", "aspect_max", "aspect_range", "aspect_options"):
+        spec = target.limits.get(key)
+        if spec is None:
+            continue
+        expected = spec.value
+        measured = aspect
+        if key == "dimension_min":
+            measured = min(width, height)
+            failed = measured < expected
+        elif key == "dimension_max":
+            measured = max(width, height)
+            failed = measured > expected
+        elif key == "aspect_min":
+            failed = aspect < expected
+        elif key == "aspect_max":
+            failed = aspect > expected
+        elif key == "aspect_range":
+            low, high = map(_aspect, expected)
+            failed = not low <= aspect <= high
+        else:
+            failed = not any(abs(aspect - option) / option <= 0.005 for option in map(_aspect, expected))
+        message = f"The file is {width}x{height}. The {key.replace('_', ' ')} for {target.id} is {expected}."
+        checks.append(_spec_check(f"{kind}.{key}", target.id, spec, measured, expected, message, failed))
+    return checks
+
+
 def baseline_checks(result: RenderResult, target: TargetSpec, kind: str) -> list[Check]:
     """Generic file checks, used while no media lane has registered a checker for ``kind``."""
     checks: list[Check] = []
@@ -141,7 +182,10 @@ def baseline_checks(result: RenderResult, target: TargetSpec, kind: str) -> list
             )
         )
 
-    if target.width and target.height:
+    sizes = published_size_checks(result, target, kind, result.width, result.height)
+    if sizes:
+        checks.extend(sizes)
+    elif target.width and target.height:
         failed = result.width != target.width or result.height != target.height
         checks.append(
             Check(

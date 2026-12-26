@@ -242,16 +242,21 @@ def test_directory_input_is_named_as_such(out_dir, tmp_path):
     assert "is a directory" in out["error"]
 
 
-def test_check_reports_dimension_failure(out_dir, tmp_path):
-    photo = tmp_path / "p.jpg"
-    Image.new("RGB", (1000, 1000), "red").save(photo)
-    out = call(tools.check, path=str(photo), target="instagram_feed")
+def test_check_uses_published_limits_only_for_targets_that_have_them(out_dir, tmp_path):
+    photo = tmp_path / "outside.jpg"
+    Image.new("RGB", (1080, 1080), "red").save(photo)
+    assert call(tools.check, path=str(photo), target="instagram_feed")["pass"] is True
+    out = call(tools.check, path=str(photo), target="x_image")
     failed = {c["id"] for c in out["checks"] if c["status"] == "fail"}
     assert out["pass"] is False and failed & {"image.width", "image.height"}
-    ok = tmp_path / "ok.jpg"
-    Image.new("RGB", (1080, 1350), "red").save(ok)
-    assert call(tools.check, path=str(ok), target="instagram_feed")["pass"] is True
-    assert "target" in call(tools.check, path=str(ok))["error"]
+    assert "target" in call(tools.check, path=str(photo))["error"]
+
+    Image.new("RGB", (1080, 1500), "red").save(photo)
+    out = call(tools.check, path=str(photo), target="instagram_feed")
+    assert not out["pass"]
+    failure = next(c for c in out["checks"] if c["status"] == "fail")
+    assert failure["id"] == "image.aspect_range"
+    assert failure["source_scope"] == "api"
 
 
 def test_check_reuses_framing_data_for_job_and_ready_path(out_dir, tmp_path, stub_image_engine):

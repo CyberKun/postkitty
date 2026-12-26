@@ -907,7 +907,9 @@ def check(args: dict) -> dict:
         entry = _entry_for_path(job, path) if job else None
         target_id = args.get("target") or (entry or {}).get("id")
         framed = entry if entry and target_id == entry["id"] else None
-        return _check_file(path, target_id, (framed or {}).get("layout"), _subjects_inside(framed))
+        return _check_file(
+            path, target_id, (framed or {}).get("layout"), _subjects_inside(framed), external=entry is None
+        )
     job = _open_job(args)
     out = {}
     for entry in jobs.load_manifest(job).get("targets", []):
@@ -972,7 +974,9 @@ def _check_target(name: Any, info: probe.InputInfo) -> platforms.TargetSpec:
     return target
 
 
-def _check_file(path: Path, target_id: Any, layout: dict | None, subjects_inside: float | None = None) -> dict:
+def _check_file(
+    path: Path, target_id: Any, layout: dict | None, subjects_inside: float | None = None, *, external: bool = False
+) -> dict:
     info = probe.probe(path, "check")
     target = _check_target(target_id, info)
     tid = target.id
@@ -982,7 +986,7 @@ def _check_file(path: Path, target_id: Any, layout: dict | None, subjects_inside
         pass
     result = checks.RenderResult(target=tid, file=info.path, width=info.width, height=info.height,
                                  duration=info.duration, bytes=info.path.stat().st_size, layout=layout or {},
-                                 subjects_inside=subjects_inside, extra={})
+                                 subjects_inside=subjects_inside, external=external)
     found = checks.run_checks(result, target)
     for item in found:
         if item.id == "frame.subjects_inside" and item.status == "skipped":

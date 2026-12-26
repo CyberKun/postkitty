@@ -140,7 +140,10 @@ Checks a file from anywhere against one target, without rendering.
 | `pass` | `true` when no hard check fails. |
 | `checks` | The checks that did not pass, each with `id`, `status`, `measured`, `expected`, `message` and the `source_url` of the limit. `"all checks pass"` when there are none. |
 
-Files made by make and redo are already checked, so Hermes uses this tool for outside files.
+For outside files, the checker uses the platform's published dimension and aspect limits when available.
+For example, a square Instagram feed photo can pass even though postkitty renders a 4:5 photo.
+Recommended aspect options are advisory. Job outputs and targets without published size limits
+still use the exact render dimensions.
 
 ## The /postkitty command
 

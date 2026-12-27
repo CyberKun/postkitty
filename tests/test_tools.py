@@ -259,6 +259,17 @@ def test_check_uses_published_limits_only_for_targets_that_have_them(out_dir, tm
     assert failure["source_scope"] == "api"
 
 
+@pytest.mark.parametrize(
+    "size, accepted",
+    [((1200, 628), True), ((1080, 565), True), ((1080, 1351), True), ((1200, 625), False), ((1080, 1357), False)],
+)
+def test_instagram_feed_allows_rounding_at_both_aspect_limits(out_dir, tmp_path, size, accepted):
+    photo = tmp_path / "outside.jpg"
+    Image.new("RGB", size).save(photo)
+    out = call(tools.check, path=str(photo), target="instagram_feed")
+    assert out["pass"] is accepted
+
+
 def test_check_reuses_framing_data_for_job_and_ready_path(out_dir, tmp_path, stub_image_engine):
     photo = tmp_path / "me.jpg"
     Image.new("RGB", (1600, 1200), "orange").save(photo)

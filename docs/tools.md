@@ -141,7 +141,7 @@ Checks a file from anywhere against one target, without rendering.
 | `checks` | The checks that did not pass, each with `id`, `status`, `measured`, `expected`, `message` and the `source_url` of the limit. `"all checks pass"` when there are none. |
 
 For outside files, the checker uses the platform's published dimension and aspect limits when available.
-For example, a square Instagram feed photo can pass even though postkitty renders a 4:5 photo.
+Aspect ratios allow 0.5% for pixel rounding, so a 1200×628 Instagram feed photo passes the 1.91:1 limit.
 Recommended aspect options are advisory. Job outputs and targets without published size limits
 still use the exact render dimensions.
 

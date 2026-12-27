@@ -17,6 +17,7 @@ from ..platforms import Spec, TargetSpec
 Status = Literal["pass", "fail", "advisory", "skipped"]
 
 _VIDEO_SUFFIXES = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".mts", ".m2ts"}
+_ASPECT_TOLERANCE = 0.005  # Pixel dimensions round published ratios, e.g. 1200x628 for 1.91:1.
 
 
 @dataclass
@@ -137,14 +138,14 @@ def published_size_checks(
             measured = max(width, height)
             failed = measured > expected
         elif key == "aspect_min":
-            failed = aspect < expected
+            failed = aspect < expected * (1 - _ASPECT_TOLERANCE)
         elif key == "aspect_max":
-            failed = aspect > expected
+            failed = aspect > expected * (1 + _ASPECT_TOLERANCE)
         elif key == "aspect_range":
             low, high = map(_aspect, expected)
-            failed = not low <= aspect <= high
+            failed = not low * (1 - _ASPECT_TOLERANCE) <= aspect <= high * (1 + _ASPECT_TOLERANCE)
         else:
-            failed = not any(abs(aspect - option) / option <= 0.005 for option in map(_aspect, expected))
+            failed = not any(abs(aspect - option) / option <= _ASPECT_TOLERANCE for option in map(_aspect, expected))
         message = f"The file is {width}x{height}. The {key.replace('_', ' ')} for {target.id} is {expected}."
         checks.append(_spec_check(f"{kind}.{key}", target.id, spec, measured, expected, message, failed))
     return checks

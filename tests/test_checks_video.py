@@ -436,6 +436,11 @@ def test_outside_video_checks_both_dimensions_and_published_aspects(tmp_path, mo
 
     target = Target("linkedin", 1080, 1350, {"aspect_min": Spec(0.4167), "aspect_max": Spec(2.4)})
     assert checks_mod.hard_pass(check_video(result, target))
+    for size in [(416, 1000), (2410, 1000)]:
+        monkeypatch.setattr("engine.video.checks._display_size", lambda video, size=size: size)
+        assert checks_mod.hard_pass(check_video(result, target))
+    monkeypatch.setattr("engine.video.checks._display_size", lambda video: (414, 1000))
+    assert "video.aspect_min" in {c.id for c in check_video(result, target) if c.status == "fail"}
     monkeypatch.setattr("engine.video.checks._display_size", lambda video: (4097, 359))
     assert "video.aspect_max" in {c.id for c in check_video(result, target) if c.status == "fail"}
     bounds = Target("video", 1080, 1920, {"dimension_min": spec, "dimension_max": Spec(4096)})
